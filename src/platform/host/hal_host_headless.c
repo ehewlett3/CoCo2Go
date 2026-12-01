@@ -15,27 +15,48 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 
-/* Virtual 240x320 RGB565 display buffer for host verification */
+/* Virtual 240x320 (or 320x240 landscape = same 76,800 pixels!) RGB565 display buffer */
 uint16_t g_host_fb[HAL_DISP_WIDTH * HAL_DISP_HEIGHT];
+static hal_disp_rot_t    g_host_rot    = HAL_DISP_ROT_0;
+static uint16_t          g_host_disp_w = HAL_DISP_WIDTH;
+static uint16_t          g_host_disp_h = HAL_DISP_HEIGHT;
 static hal_touch_state_t g_host_touch;
-static uint64_t g_host_fake_us = 0;
+static uint64_t          g_host_fake_us = 0;
 
 void hal_display_init(void) {
+    g_host_rot    = HAL_DISP_ROT_0;
+    g_host_disp_w = HAL_DISP_WIDTH;
+    g_host_disp_h = HAL_DISP_HEIGHT;
     memset(g_host_fb, 0, sizeof(g_host_fb));
 }
 
 void hal_display_set_backlight(uint8_t percent) { (void)percent; }
 void hal_display_wait_idle(void) {}
 
+void hal_display_set_rotation(hal_disp_rot_t rot) {
+    g_host_rot = rot;
+    if (rot == HAL_DISP_ROT_90 || rot == HAL_DISP_ROT_270) {
+        g_host_disp_w = 320u;
+        g_host_disp_h = 240u;
+    } else {
+        g_host_disp_w = 240u;
+        g_host_disp_h = 320u;
+    }
+}
+
+hal_disp_rot_t hal_display_get_rotation(void) { return g_host_rot; }
+uint16_t       hal_display_width(void)        { return g_host_disp_w; }
+uint16_t       hal_display_height(void)       { return g_host_disp_h; }
+
 void hal_display_blit_window(uint16_t x0, uint16_t y0,
                              uint16_t x1, uint16_t y1,
                              const uint16_t *pixels, bool wait) {
     (void)wait;
-    if (x1 >= HAL_DISP_WIDTH)  x1 = HAL_DISP_WIDTH - 1;
-    if (y1 >= HAL_DISP_HEIGHT) y1 = HAL_DISP_HEIGHT - 1;
-    uint16_t w = (uint16_t)(x1 - x0 + 1);
+    if (x1 >= g_host_disp_w) x1 = (uint16_t)(g_host_disp_w - 1u);
+    if (y1 >= g_host_disp_h) y1 = (uint16_t)(g_host_disp_h - 1u);
+    uint16_t w = (uint16_t)(x1 - x0 + 1u);
     for (uint16_t y = y0; y <= y1; y++) {
-        memcpy(&g_host_fb[y * HAL_DISP_WIDTH + x0],
+        memcpy(&g_host_fb[y * g_host_disp_w + x0],
                &pixels[(y - y0) * w],
                w * sizeof(uint16_t));
     }
@@ -44,9 +65,9 @@ void hal_display_blit_window(uint16_t x0, uint16_t y0,
 void hal_display_fill_rect(uint16_t x0, uint16_t y0,
                            uint16_t w, uint16_t h,
                            uint16_t color) {
-    for (uint16_t y = y0; y < y0 + h && y < HAL_DISP_HEIGHT; y++) {
-        for (uint16_t x = x0; x < x0 + w && x < HAL_DISP_WIDTH; x++) {
-            g_host_fb[y * HAL_DISP_WIDTH + x] = color;
+    for (uint16_t y = y0; y < y0 + h && y < g_host_disp_h; y++) {
+        for (uint16_t x = x0; x < x0 + w && x < g_host_disp_w; x++) {
+            g_host_fb[y * g_host_disp_w + x] = color;
         }
     }
 }
@@ -58,6 +79,7 @@ hal_touch_ic_t hal_touch_init(void) {
 }
 
 hal_touch_ic_t hal_touch_detected_ic(void) { return HAL_TOUCH_IC_HOST; }
+void hal_touch_set_rotation(uint8_t rot) { (void)rot; }
 
 bool hal_touch_poll(hal_touch_state_t *out) {
     *out = g_host_touch;
@@ -209,3 +231,22 @@ void hal_sleep_us(uint64_t us) { g_host_fake_us += us; }
 void hal_sleep_ms(uint32_t ms) { g_host_fake_us += (uint64_t)ms * 1000ULL; }
 void hal_launch_core1(void (*entry)(void)) { (void)entry; }
 int  hal_serial_getchar_nonblock(void) { return -1; }
+
+/* Battery & Dual-Role USB stubs for host unit tests */
+static hal_usb_mode_t g_host_usb_mode = HAL_USB_MODE_DEVICE;
+uint16_t hal_battery_voltage_mv(void) { return 4100u; }
+uint8_t  hal_battery_percent(void)    { return 90u; }
+bool     hal_battery_is_vbus_present(void) { return true; }
+void     hal_battery_poll_button(void) {}
+void     hal_battery_power_off(void) {}
+void     hal_usb_init(void) {}
+void     hal_usb_service(void) {}
+void     hal_usb_set_mode(hal_usb_mode_t mode) { g_host_usb_mode = mode; }
+hal_usb_mode_t hal_usb_get_mode(void) { return g_host_usb_mode; }
+bool     hal_usb_kbd_connected(void)  { return false; }
+bool     hal_usb_pop_hid_report(uint8_t out_report[8]) { (void)out_report; return false; }
+
+/* IMU stubs for host unit tests */
+bool     hal_imu_init(void)       { return false; }
+bool     hal_imu_is_present(void) { return false; }
+bool     hal_imu_read(hal_imu_sample_t *out) { if (out) memset(out, 0, sizeof(*out)); return false; }

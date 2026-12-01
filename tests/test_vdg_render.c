@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "hal_display.h"
+#include "imu_orient.h"
+#include "touch_io.h"
 #include "vdg_mc6847.h"
 #include "video_scaler.h"
 
@@ -75,6 +77,64 @@ int main(void) {
     /* 4. Present via proportional 4:3 scaler with visual cell reticle at (0, 0) */
     video_scaler_present(&vdg, true, 0, 0);
     assert(g_host_fb[0] == hal_rgb565(0x00, 0xFF, 0xFF)); /* Top-left reticle corner pixel */
+
+    /* 5. Test full-screen 320x240 landscape scaler (exact 5:4 upscale, 0 dropped glyph rows!) */
+    hal_display_set_rotation(HAL_DISP_ROT_90);
+    assert(hal_display_width() == 320u && hal_display_height() == 240u);
+    for (uint16_t y = 0; y < 192; y++) {
+        vdg_render_scanline(&vdg, y, ram, 0x0400, 0, 0x00);
+    }
+    video_scaler_present_landscape(&vdg, true, 31, 15);
+    /* Reticle around bottom-right cell (31, 15): x=310..319, y=225..239 */
+    assert(g_host_fb[239u * 320u + 319u] == hal_rgb565(0x00, 0xFF, 0xFF));
+    /* Every row of 'E' in col 0 must have >= 7 glyph rows visible (upscaled 12->15) */
+    for (uint16_t r = 0; r < 16; r++) {
+        int glyph_rows_seen = 0;
+        for (uint16_t y = (uint16_t)(r * 15u); y < (uint16_t)((r + 1u) * 15u); y++) {
+            bool has_dark = false;
+            for (uint16_t x = 0; x < 10; x++) {
+                if (g_host_fb[y * 320u + x] == dark_px) has_dark = true;
+            }
+            if (has_dark) glyph_rows_seen++;
+        }
+        assert(glyph_rows_seen >= 7);
+    }
+    hal_display_set_rotation(HAL_DISP_ROT_0);
+
+    /* 6. Test 320x240 landscape touch-to-cell mapping */
+    coco_touch_io_t tio;
+    touch_io_init(&tio);
+    touch_io_update_viewport_sized(&tio, NULL, true, 315u, 232u, 320u, 240u, 1u);
+    assert(tio.col == 31u && tio.row == 15u);
+    touch_io_update_viewport_sized(&tio, NULL, true, 160u, 120u, 320u, 240u, 1u);
+    assert(tio.col == 16u && tio.row == 8u);
+
+    /* 7. Test QMI8658 IMU orientation detector (hysteresis, debounce & flat-table hold) */
+    imu_orient_state_t imu;
+    imu_orient_init(&imu);
+    /* Start upright portrait (gravity on Y = 8192) */
+    assert(imu_orient_update(&imu, 0, 8192, 0) == HAL_DISP_ROT_0);
+    /* Rotate 90 deg CCW (gravity on +X = 8192): needs debounce before switching */
+    hal_disp_rot_t r = HAL_DISP_ROT_0;
+    for (int i = 0; i < 8; i++) {
+        r = imu_orient_update(&imu, 8192, 0, 0);
+    }
+    assert(r == HAL_DISP_ROT_90);
+    /* Lay flat on desk (gravity on Z = 8192) -> MUST hold ROT_90, never bounce! */
+    for (int i = 0; i < 12; i++) {
+        r = imu_orient_update(&imu, 0, 0, 8192);
+    }
+    assert(r == HAL_DISP_ROT_90);
+    /* Rotate to opposite landscape (gravity on -X = -8192) -> switches to ROT_270 */
+    for (int i = 0; i < 12; i++) {
+        r = imu_orient_update(&imu, -8192, 0, 0);
+    }
+    assert(r == HAL_DISP_ROT_270);
+    /* Return upright (gravity on Y = 8192) -> switches back to ROT_0 */
+    for (int i = 0; i < 12; i++) {
+        r = imu_orient_update(&imu, 0, 8192, 0);
+    }
+    assert(r == HAL_DISP_ROT_0);
 
     printf("PASS: test_vdg_render\n");
     return 0;

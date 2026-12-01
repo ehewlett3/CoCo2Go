@@ -10,10 +10,22 @@
 
 #define HAL_DISP_WIDTH   240
 #define HAL_DISP_HEIGHT  320
+#define HAL_DISP_MAX_DIM 320
 #define HAL_STRIP_LINES  16
 
-void hal_display_init(void);
-void hal_display_set_backlight(uint8_t percent);
+typedef enum {
+    HAL_DISP_ROT_0   = 0, /* 240x320 Portrait (USB-C at bottom, MADCTL 0x00) */
+    HAL_DISP_ROT_90  = 1, /* 320x240 Landscape (USB-C on right, MADCTL 0x60) */
+    HAL_DISP_ROT_180 = 2, /* 240x320 Portrait inverted (MADCTL 0xC0) */
+    HAL_DISP_ROT_270 = 3  /* 320x240 Landscape (USB-C on left, MADCTL 0xA0) */
+} hal_disp_rot_t;
+
+void           hal_display_init(void);
+void           hal_display_set_backlight(uint8_t percent);
+void           hal_display_set_rotation(hal_disp_rot_t rot);
+hal_disp_rot_t hal_display_get_rotation(void);
+uint16_t       hal_display_width(void);
+uint16_t       hal_display_height(void);
 
 /*
  * Wait until any previous asynchronous DMA strip transfer completes.

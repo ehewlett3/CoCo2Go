@@ -819,7 +819,11 @@ void ui_input_render_lower(coco_ui_input_t *ui, bool force_full) {
                 strip_draw_text_centered(buf, y0, sh, UI_TB_SHIFT_X0 + 1, 181, UI_TB_SHIFT_X1 - 1, 198,
                                          (ui->shift_state == UI_SHIFT_LOCKED) ? "CAP" : "SHF", c_black, 1);
 
-                strip_draw_text_centered(buf, y0, sh, UI_TB_FPS_X0, 181, UI_TB_FPS_X1, 198, fps_str, c_green, 1);
+                if (ui->usb_kbd_connected) {
+                    strip_draw_text_centered(buf, y0, sh, UI_TB_FPS_X0, 181, UI_TB_FPS_X1, 198, "KB", c_cyan, 1);
+                } else {
+                    strip_draw_text_centered(buf, y0, sh, UI_TB_FPS_X0, 181, UI_TB_FPS_X1, 198, fps_str, c_green, 1);
+                }
 
                 strip_draw_box(buf, y0, sh, UI_TB_JOY_X0 + 1, 181, UI_TB_JOY_X1 - 1, 198, c_key_ent, c_border);
                 strip_draw_text_centered(buf, y0, sh, UI_TB_JOY_X0 + 1, 181, UI_TB_JOY_X1 - 1, 198, "JOY", c_black, 1);

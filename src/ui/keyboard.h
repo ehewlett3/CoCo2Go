@@ -109,11 +109,19 @@ typedef enum {
     UI_JOY_DIGITAL_ARROW = 2  /* Map touchpad to UP/DOWN/LEFT/RIGHT & FIRE to SPACE */
 } ui_joy_style_t;
 
+typedef enum {
+    UI_SCREEN_AUTO     = 0, /* IMU auto-landscape (320x240) when USB keyboard connected */
+    UI_SCREEN_LAND_R   = 1, /* Force 320x240 landscape (90 deg, USB-C right) */
+    UI_SCREEN_LAND_L   = 2, /* Force 320x240 landscape (270 deg, USB-C left) */
+    UI_SCREEN_PORTRAIT = 3  /* Lock 240x320 portrait with on-screen keyboard */
+} ui_screen_mode_t;
+
 typedef struct {
     ui_lower_mode_t  lower_mode;
     ui_kbd_layer_t   layer;
     ui_shift_state_t shift_state;
     ui_joy_style_t   joy_style;
+    ui_screen_mode_t screen_mode;
     uint8_t          joy_port;        /* 0 = Right joystick, 1 = Left joystick */
     bool             show_cell_reticle;
 
@@ -121,6 +129,7 @@ typedef struct {
     bool             lower_dirty;
     bool             toolbar_dirty;
     bool             menu_requested;
+    bool             usb_kbd_connected;
     uint8_t          fps_display;
 
     /* Per-touch-slot tracking for multi-touch (up to 5 fingers) */

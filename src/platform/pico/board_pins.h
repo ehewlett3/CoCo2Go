@@ -35,6 +35,10 @@
 #define BOARD_CST328_ADDR      0x1A  /* V1 (16-bit reg addressing) */
 #define BOARD_CST3530_ADDR     0x58  /* V2 Oct 2026+ (32-bit reg addressing) */
 
+/* Onboard QMI8658 6-axis IMU on shared I2C1 bus */
+#define BOARD_QMI8658_ADDR     0x6B
+#define BOARD_QMI8658_ADDR_ALT 0x6A
+
 /* Audio: PCM5101A I2S DAC -> NS4150B Amp -> 8-ohm Speaker (PIO1) */
 #define BOARD_I2S_BCK_PIN      2
 #define BOARD_I2S_LRCK_PIN     3   /* Must be BCK + 1 for PIO sideset */
@@ -48,5 +52,10 @@
 #define BOARD_SD_D1_PIN        22
 #define BOARD_SD_D2_PIN        23
 #define BOARD_SD_D3_PIN        24
+
+/* Battery Management: Waveshare MX1.25 3.7V LiPo power latch, key & ADC divider */
+#define BOARD_BAT_KEY_PIN      25  /* Power button input */
+#define BOARD_BAT_EN_PIN       26  /* Power latch output (drive HIGH at boot to stay powered!) */
+#define BOARD_BAT_ADC_PIN      27  /* ADC1 voltage divider (V = adc * 3.3 / 4096 * 3.0) */
 
 #endif /* COCO2GO_BOARD_PINS_H */

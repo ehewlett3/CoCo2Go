@@ -14,15 +14,24 @@ void touch_io_init(coco_touch_io_t *tio) {
 void touch_io_update_viewport(coco_touch_io_t *tio, coco_key_matrix_t *km,
                               bool down, uint16_t lcd_x, uint16_t lcd_y,
                               uint8_t viewport_count) {
+    touch_io_update_viewport_sized(tio, km, down, lcd_x, lcd_y, 240u, 180u, viewport_count);
+}
+
+void touch_io_update_viewport_sized(coco_touch_io_t *tio, coco_key_matrix_t *km,
+                                    bool down, uint16_t lcd_x, uint16_t lcd_y,
+                                    uint16_t vp_w, uint16_t vp_h,
+                                    uint8_t viewport_count) {
     bool tap_on_release = (tio->ctrl & TCH_CTRL_ON_RELEASE) != 0;
+    if (vp_w == 0u) vp_w = 240u;
+    if (vp_h == 0u) vp_h = 180u;
 
     if (down) {
-        if (lcd_x >= 240u) lcd_x = 239u;
-        if (lcd_y >= 180u) lcd_y = 179u;
+        if (lcd_x >= vp_w) lcd_x = (uint16_t)(vp_w - 1u);
+        if (lcd_y >= vp_h) lcd_y = (uint16_t)(vp_h - 1u);
 
-        /* Exact proportional 4:3 mapping: 240x180 -> 256x192 */
-        uint8_t px_x = (uint8_t)((uint32_t)lcd_x * 256u / 240u);
-        uint8_t px_y = (uint8_t)((uint32_t)lcd_y * 192u / 180u);
+        /* Exact proportional 4:3 mapping: vp_w x vp_h -> 256x192 */
+        uint8_t px_x = (uint8_t)((uint32_t)lcd_x * 256u / vp_w);
+        uint8_t px_y = (uint8_t)((uint32_t)lcd_y * 192u / vp_h);
         uint8_t col  = (uint8_t)(px_x >> 3);    /* 0..31 */
         uint8_t row  = (uint8_t)(px_y / 12u);   /* 0..15 */
         if (row > 15u) row = 15u;

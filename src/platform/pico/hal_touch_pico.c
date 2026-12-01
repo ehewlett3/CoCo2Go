@@ -20,6 +20,7 @@ static hal_touch_ic_t    s_ic = HAL_TOUCH_IC_NONE;
 static volatile bool     s_int_fired = false;
 static hal_touch_state_t s_last_state;
 static uint64_t          s_last_poll_us = 0;
+static uint8_t           s_touch_rot = 0;
 
 /* Timeout-safe I2C register helpers */
 static bool i2c_write_reg16(uint8_t addr, uint16_t reg, const uint8_t *buf, size_t len) {
@@ -136,6 +137,10 @@ hal_touch_ic_t hal_touch_detected_ic(void) {
     return s_ic;
 }
 
+void hal_touch_set_rotation(uint8_t rot) {
+    s_touch_rot = rot & 3u;
+}
+
 static void read_cst328(hal_touch_state_t *out) {
     uint8_t buf[28] = {0};
     out->count = 0;
@@ -240,5 +245,24 @@ bool hal_touch_poll(hal_touch_state_t *out) {
     }
 
     *out = s_last_state;
+    if (s_touch_rot != 0u && out->count > 0u) {
+        for (uint8_t i = 0; i < out->count; i++) {
+            uint16_t px = out->points[i].x; /* raw portrait 0..239 */
+            uint16_t py = out->points[i].y; /* raw portrait 0..319 */
+            if (s_touch_rot == 1u) {
+                /* Landscape 90 deg (MADCTL 0x60, 320x240) */
+                out->points[i].x = py;
+                out->points[i].y = (uint16_t)(239u - px);
+            } else if (s_touch_rot == 2u) {
+                /* Portrait 180 deg (MADCTL 0xC0, 240x320) */
+                out->points[i].x = (uint16_t)(239u - px);
+                out->points[i].y = (uint16_t)(319u - py);
+            } else if (s_touch_rot == 3u) {
+                /* Landscape 270 deg (MADCTL 0xA0, 320x240) */
+                out->points[i].x = (uint16_t)(319u - py);
+                out->points[i].y = px;
+            }
+        }
+    }
     return out->count > 0;
 }

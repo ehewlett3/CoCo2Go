@@ -33,6 +33,8 @@ set(COCO2GO_CORE_SRCS
     third_party/xroar/font-6847t1.c
     third_party/xroar/shim/xroar_mc6809_glue.c
     src/core/key_matrix.c
+    src/core/usb_hid_coco.c
+    src/core/imu_orient.c
     src/core/touch_io.c
     src/core/audio_coco.c
     src/core/vdg_mc6847.c
@@ -88,6 +90,8 @@ else()
         src/platform/pico/hal_audio_pico.c
         src/platform/pico/hal_storage_pico.c
         src/platform/pico/hal_system_pico.c
+        src/platform/pico/hal_usb_pico.c
+        src/platform/pico/hal_imu_pico.c
     )
 
     pico_generate_pio_header(coco2go ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/pico/i2s_out.pio)
@@ -108,6 +112,10 @@ else()
     target_link_libraries(coco2go PRIVATE
         pico_stdlib
         pico_multicore
+        pico_unique_id
+        tinyusb_device
+        tinyusb_host
+        hardware_adc
         hardware_spi
         hardware_dma
         hardware_i2c
@@ -117,8 +125,8 @@ else()
         no-OS-FatFS-SD-SDIO-SPI-RPi-Pico
     )
 
-    # Enable USB CDC serial for debug output & optional host keyboard mirror
-    pico_enable_stdio_usb(coco2go 1)
+    # Dual-role USB (Device CDC+picotool <-> Host HID Keyboard) is managed by hal_usb_pico.c
+    pico_enable_stdio_usb(coco2go 0)
     pico_enable_stdio_uart(coco2go 0)
 
     pico_add_extra_outputs(coco2go)

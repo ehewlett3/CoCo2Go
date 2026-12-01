@@ -12,6 +12,7 @@ void key_matrix_init(coco_key_matrix_t *km) {
 void key_matrix_clear_all(coco_key_matrix_t *km) {
     for (int c = 0; c < COCO_KEY_COLS; c++) {
         km->held_cols[c] = 0;
+        km->usb_cols[c] = 0;
         km->macro_cols[c] = 0;
     }
     km->queue_head = 0;
@@ -178,7 +179,7 @@ uint8_t key_matrix_scan_rows(const coco_key_matrix_t *km, uint8_t col_strobe) {
     uint8_t rows = 0x7Fu; /* bits 0..6 pulled high when unpressed */
     for (int col = 0; col < COCO_KEY_COLS; col++) {
         if (!(col_strobe & (1u << col))) {
-            uint8_t pressed = (uint8_t)(km->held_cols[col] | km->macro_cols[col]);
+            uint8_t pressed = (uint8_t)(km->held_cols[col] | km->usb_cols[col] | km->macro_cols[col]);
             rows &= (uint8_t)~pressed;
         }
     }

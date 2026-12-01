@@ -14,10 +14,13 @@
 #include "hardware/pwm.h"
 #include "hardware/spi.h"
 
-static int  s_dma_ch = -1;
-static bool s_dma_active = false;
-static uint s_bl_slice = 0;
-static uint s_bl_chan  = 0;
+static int            s_dma_ch = -1;
+static bool           s_dma_active = false;
+static uint           s_bl_slice = 0;
+static uint           s_bl_chan  = 0;
+static hal_disp_rot_t s_rot      = HAL_DISP_ROT_0;
+static uint16_t       s_disp_w   = HAL_DISP_WIDTH;
+static uint16_t       s_disp_h   = HAL_DISP_HEIGHT;
 
 #define BL_PWM_FREQ 10000u
 #define BL_PWM_WRAP 1000u
@@ -75,6 +78,24 @@ void hal_display_set_backlight(uint8_t percent) {
     if (percent > 100u) percent = 100u;
     pwm_set_chan_level(s_bl_slice, s_bl_chan, (uint16_t)((BL_PWM_WRAP / 100u) * percent));
 }
+
+void hal_display_set_rotation(hal_disp_rot_t rot) {
+    uint8_t madctl = 0x00u;
+    switch (rot) {
+        case HAL_DISP_ROT_90:  madctl = 0x60u; s_disp_w = 320u; s_disp_h = 240u; break;
+        case HAL_DISP_ROT_180: madctl = 0xC0u; s_disp_w = 240u; s_disp_h = 320u; break;
+        case HAL_DISP_ROT_270: madctl = 0xA0u; s_disp_w = 320u; s_disp_h = 240u; break;
+        case HAL_DISP_ROT_0:
+        default:               madctl = 0x00u; s_disp_w = 240u; s_disp_h = 320u; rot = HAL_DISP_ROT_0; break;
+    }
+    s_rot = rot;
+    lcd_write_cmd(0x36);
+    lcd_write_data8(madctl);
+}
+
+hal_disp_rot_t hal_display_get_rotation(void) { return s_rot; }
+uint16_t       hal_display_width(void)        { return s_disp_w; }
+uint16_t       hal_display_height(void)       { return s_disp_h; }
 
 void hal_display_wait_idle(void) {
     if (!s_dma_active) return;
@@ -194,8 +215,9 @@ void hal_display_fill_rect(uint16_t x0, uint16_t y0,
                            uint16_t color) {
     if (w == 0 || h == 0) return;
     hal_display_wait_idle();
-    uint16_t line[HAL_DISP_WIDTH];
-    if (w > HAL_DISP_WIDTH) w = HAL_DISP_WIDTH;
+    uint16_t line[HAL_DISP_MAX_DIM];
+    if (w > s_disp_w) w = s_disp_w;
+    if (w > HAL_DISP_MAX_DIM) w = HAL_DISP_MAX_DIM;
     for (uint16_t i = 0; i < w; i++) line[i] = color;
 
     lcd_set_window(x0, y0, (uint16_t)(x0 + w - 1u), (uint16_t)(y0 + h - 1u));

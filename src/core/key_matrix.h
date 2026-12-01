@@ -32,6 +32,9 @@ typedef struct {
     /* Live physical/touch-held keys: col 0..7 -> bitmask of rows 0..6 (1 = pressed) */
     volatile uint8_t held_cols[COCO_KEY_COLS];
 
+    /* External USB-C HID keyboard overlay (independent of touchscreen held_cols) */
+    volatile uint8_t usb_cols[COCO_KEY_COLS];
+
     /* Macro sequencer overlay (for auto-shifted BASIC punctuation & USB serial typing) */
     volatile uint8_t macro_cols[COCO_KEY_COLS];
 

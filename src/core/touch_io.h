@@ -56,6 +56,12 @@ void    touch_io_update_viewport(coco_touch_io_t *tio, coco_key_matrix_t *km,
                                  bool down, uint16_t lcd_x, uint16_t lcd_y,
                                  uint8_t viewport_count);
 
+/* Feed a viewport touch with custom viewport dimensions (e.g. 320x240 landscape). */
+void    touch_io_update_viewport_sized(coco_touch_io_t *tio, coco_key_matrix_t *km,
+                                       bool down, uint16_t lcd_x, uint16_t lcd_y,
+                                       uint16_t vp_w, uint16_t vp_h,
+                                       uint8_t viewport_count);
+
 /* Convert a CoCo MC6847 VDG screen byte into standard ASCII (or raw 128..255 for SG) */
 uint8_t touch_io_vdg_to_ascii(uint8_t vdg_byte);
 

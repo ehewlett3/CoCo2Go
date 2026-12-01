@@ -31,6 +31,7 @@ typedef struct {
 
 hal_touch_ic_t hal_touch_init(void);
 hal_touch_ic_t hal_touch_detected_ic(void);
+void           hal_touch_set_rotation(uint8_t rot); /* 0..3 matching hal_disp_rot_t */
 
 /* Poll current active touch points into *out. Returns true if state changed or touched. */
 bool hal_touch_poll(hal_touch_state_t *out);

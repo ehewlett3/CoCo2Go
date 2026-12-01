@@ -1,6 +1,7 @@
 #include "osd_menu.h"
 #include "font_5x7.h"
 #include "hal_display.h"
+#include "hal_system.h"
 #include "video_scaler.h"
 #include <stdio.h>
 #include <string.h>
@@ -136,22 +137,32 @@ static void build_main_label(int row, const coco_machine_t *m, const coco_ui_inp
                              const coco_osd_t *osd, char *out, size_t sz) {
     static const char *art_names[] = { "OFF", "RED/BLU", "BLU/RED" };
     static const char *joy_names[] = { "SPRING", "HOLD", "ARROWS" };
+    static const char *rot_names[] = { "AUTO", "LAND-R", "LAND-L", "PORT" };
     switch (row) {
         case 0: snprintf(out, sz, "LOAD DISK 0 (.DSK/.JVC)"); break;
         case 1: snprintf(out, sz, "LOAD TAPE (.CAS)"); break;
         case 2: snprintf(out, sz, "LOAD CARTRIDGE (.CCC)"); break;
         case 3: snprintf(out, sz, "ARTIFACT: %s", art_names[m->vdg.artifact_mode % 3]); break;
-        case 4: snprintf(out, sz, "VDG FONT: %s", m->vdg.use_t1_font ? "COCO2 T1" : "COCO1 6847"); break;
-        case 5: snprintf(out, sz, "JOY PAD: %s", joy_names[ui->joy_style % 3]); break;
+        case 4: snprintf(out, sz, "FONT:%-6s ROT:%s",
+                         m->vdg.use_t1_font ? "COCO2" : "6847",
+                         rot_names[ui->screen_mode % 4]); break;
+        case 5: snprintf(out, sz, "JOY:%-6s  CLICK:%s",
+                         joy_names[ui->joy_style % 3],
+                         m->audio.click_enabled ? "ON" : "OFF"); break;
         case 6: snprintf(out, sz, "CPU SPEED:%uX  RETICLE:%s",
                          (unsigned)(m->cpu_speed_mult ? m->cpu_speed_mult : 1u),
                          ui->show_cell_reticle ? "ON" : "OFF"); break;
         case 7: snprintf(out, sz, "TAP() EXT:%s  FASTCAS:%s",
                          m->touch_ext_enabled ? "ON" : "OFF",
                          m->cas_fast_load ? "ON" : "OFF"); break;
-        case 8: snprintf(out, sz, "BRIGHTNESS: %u%%  CLICK:%s",
-                         (unsigned)osd->brightness, m->audio.click_enabled ? "ON" : "OFF"); break;
-        case 9: snprintf(out, sz, "RESET  |  DIAG ROM  |  CLOSE"); break;
+        case 8: {
+            const char *um = (hal_usb_get_mode() == HAL_USB_MODE_HOST)
+                           ? (hal_usb_kbd_connected() ? "KBD OK" : "KBD HOST")
+                           : "PC MODE";
+            snprintf(out, sz, "USB:%-8s  BRI:%u%%", um, (unsigned)osd->brightness);
+            break;
+        }
+        case 9: snprintf(out, sz, "RESET  |  DIAG  |  PWR OFF"); break;
         default: out[0] = '\0'; break;
     }
 }
@@ -195,7 +206,15 @@ static void osd_render(coco_osd_t *osd, const coco_machine_t *m, const coco_ui_i
             osd_rect(buf, y0, sh, 16, 222, 223, 264, c_btn, c_bd);
             osd_text(buf, y0, sh, 52, 239, "RETRY MICROSD SCAN", c_txt);
         } else if (osd->screen == OSD_MAIN) {
-            osd_text(buf, y0, sh, 10, 9, "COCO2GO MENU", c_txt);
+            char hdr[32];
+            uint16_t mv = hal_battery_voltage_mv();
+            if (hal_battery_is_vbus_present()) {
+                snprintf(hdr, sizeof(hdr), "COCO2GO  USB %u.%uV",
+                         (unsigned)(mv / 1000u), (unsigned)((mv % 1000u) / 100u));
+            } else {
+                snprintf(hdr, sizeof(hdr), "COCO2GO  BAT %u%%", (unsigned)hal_battery_percent());
+            }
+            osd_text(buf, y0, sh, 8, 9, hdr, c_txt);
             osd_text(buf, y0, sh, 190, 9, "[BACK]", c_grn);
 
             for (int r = 0; r < OSD_MAIN_ROWS; r++) {
@@ -280,11 +299,19 @@ bool osd_step(coco_osd_t *osd, coco_machine_t *m, coco_ui_input_t *ui,
                         osd->dirty = true;
                         break;
                     case 4:
-                        m->vdg.use_t1_font = !m->vdg.use_t1_font;
+                        if (x < 120) {
+                            m->vdg.use_t1_font = !m->vdg.use_t1_font;
+                        } else {
+                            ui->screen_mode = (ui_screen_mode_t)((ui->screen_mode + 1) % 4);
+                        }
                         osd->dirty = true;
                         break;
                     case 5:
-                        ui->joy_style = (ui_joy_style_t)((ui->joy_style + 1) % 3);
+                        if (x < 130) {
+                            ui->joy_style = (ui_joy_style_t)((ui->joy_style + 1) % 3);
+                        } else {
+                            m->audio.click_enabled = !m->audio.click_enabled;
+                        }
                         osd->dirty = true;
                         break;
                     case 6:
@@ -307,10 +334,12 @@ bool osd_step(coco_osd_t *osd, coco_machine_t *m, coco_ui_input_t *ui,
                         break;
                     case 8:
                         if (x < 140) {
+                            hal_usb_mode_t next = (hal_usb_get_mode() == HAL_USB_MODE_HOST)
+                                                ? HAL_USB_MODE_DEVICE : HAL_USB_MODE_HOST;
+                            hal_usb_set_mode(next);
+                        } else {
                             osd->brightness = (osd->brightness >= 100) ? 25 : (uint8_t)(osd->brightness + 25);
                             hal_display_set_backlight(osd->brightness);
-                        } else {
-                            m->audio.click_enabled = !m->audio.click_enabled;
                         }
                         osd->dirty = true;
                         break;
@@ -320,6 +349,8 @@ bool osd_step(coco_osd_t *osd, coco_machine_t *m, coco_ui_input_t *ui,
                         } else if (x < 160) {
                             coco_use_diag_rom(m, !m->use_diag_rom);
                             coco_reset(m, true);
+                        } else {
+                            hal_battery_power_off();
                         }
                         osd->screen = OSD_CLOSED;
                         m->paused = false;

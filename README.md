@@ -24,8 +24,12 @@
 - **Dual Storage: 15 MB Onboard Internal Flash + MicroSD (4-bit SDIO)**
   - Uses the Waveshare board's **16 MB Flash**: `0x10000000` (1 MB) holds CoCo2Go firmware (~190 KB), while `0x10100000` (**15 MB**) holds a CRC32-verified internal media volume (`tools/pack_media.py`) for ROMs, tapes, disks, and carts — **no MicroSD card required**.
   - Optional FAT32 MicroSD card support via 4-bit SDIO (`no-OS-FatFS-SD-SDIO-SPI-RPi-Pico`), seamlessly merged with internal Flash.
-- **USB Serial Keyboard Bridge & Live Telemetry**
-  - Typing over USB CDC (`/dev/cu.usbmodem*` or `/dev/ttyACM0`) injects keystrokes straight into the CoCo keyboard matrix while logging live FPS and hardware status.
+- **Dual-Role USB-C (PC Device Mode ↔ USB-C HID Keyboard Host Mode)**
+  - When plugged into a computer, CoCo2Go enumerates as standard **USB CDC serial** + **`picotool` reset interface** (typing over `/dev/cu.usbmodem*` or `/dev/ttyACM0` injects keystrokes straight into the CoCo keyboard matrix while logging live FPS, battery, and IMU status).
+  - When booted on **battery** (or on a 5 V OTG Y-splitter without a PC), CoCo2Go automatically switches into **USB-C HID Keyboard Host Mode** after 2.5 seconds (or switch anytime via `[MENU]` → `USB: PC MODE / KBD HOST`), mapping standard US-QWERTY keyboards onto the CoCo PIA0 matrix with full multi-key rollover, accurate CoCo punctuation translation, and `F1–F6` emulator hotkeys.
+- **Battery Power Mode & QMI8658 IMU Auto-Rotate Full-Screen Landscape (`320 × 240`)**
+  - Supports the Waveshare board's **MX1.25 3.7 V LiPo battery** (`GP26` power latch, 2-second hold on `GP25` power button or `[MENU]` → `PWR OFF`, live `GP27` ADC voltage & percentage).
+  - Uses the onboard **QMI8658 6-axis IMU** (`I²C1 0x6B`) so that when a USB keyboard is connected and you rotate the display sideways (left or right), the on-screen keyboard automatically hides and the CoCo display expands across the entire **`320 × 240`** landscape screen (exact 5:4 upscale, zero dropped pixels!). Rotating upright or unplugging the keyboard automatically restores the portrait on-screen keyboard. You can also lock/cycle screen rotation manually via `F4` or `[MENU]` → `ROT: AUTO / LAND-R / LAND-L / PORT`.
 
 ---
 
@@ -66,6 +70,8 @@
 |---|---|---|
 | **ST7789T3 LCD** | `SCLK=GP10`, `MOSI=GP11`, `CS=GP13`, `DC=GP14`, `RST=GP15`, `BL=GP16` | SPI1 Mode 3 @ 75 MHz + 10 kHz PWM backlight |
 | **Touch (I²C1)** | `SDA=GP6`, `SCL=GP7`, `TP_RST=GP17`, `TP_INT=GP18` | 400 kHz; auto-probes CST3530 (`0x58`) & CST328 (`0x1A`) |
+| **IMU (I²C1)** | `SDA=GP6`, `SCL=GP7` | QMI8658 6-axis accelerometer/gyro (`0x6B`) for auto-landscape |
+| **Battery** | `BAT_KEY=GP25`, `BAT_EN=GP26`, `BAT_ADC=GP27` | MX1.25 3.7 V LiPo latch, 2 s power-off button, ADC1 divider |
 | **Audio (I²S)** | `BCK=GP2`, `LRCK=GP3`, `DIN=GP4` | PIO1 → PCM5101A DAC + NS4150B speaker amp |
 | **MicroSD (SDIO)** | `CLK=GP19`, `CMD=GP20`, `D0=GP21`, `D1=GP22`, `D2=GP23`, `D3=GP24` | PIO0 4-bit SDIO via `no-OS-FatFS` |
 
@@ -143,12 +149,18 @@ Format a MicroSD card as FAT32 and copy your files into:
 - **Settings Menu (`[MENU]`):**
   - Browse Disk 0 / Tape / Cart
   - Cycle **NTSC Artifact** colors (`OFF` / `RED/BLU` / `BLU/RED`)
-  - Toggle **VDG Font** (`COCO1 6847` / `COCO2 T1`)
-  - Cycle **Joystick Pad** (`SPRING` / `HOLD` / `ARROWS`)
+  - Toggle **VDG Font** (`6847` / `COCO2`) & **Screen Rotation** (`AUTO` / `LAND-R` / `LAND-L` / `PORT`)
+  - Cycle **Joystick Pad** (`SPRING` / `HOLD` / `ARROWS`) & toggle **Key Click**
   - Cycle **CPU Speed** (`1X` / `2X` / `4X`) & toggle **Cell Reticle**
   - Toggle **`TAP()` BASIC Extension** & **Instant `FASTCAS`** (`ON` / `OFF`)
-  - Adjust **Backlight Brightness** (`25–100%`) & **Key Click**
-  - **Reset** or switch to the built-in **6809 Diagnostic ROM**
+  - Switch **USB Mode** (`PC MODE` / `KBD HOST`) & adjust **Backlight Brightness** (`25–100%`)
+  - **Reset**, toggle the built-in **6809 Diagnostic ROM**, or **Power Off** (`PWR OFF` releases battery latch)
+- **Battery Mode & External USB-C Keyboard:**
+  - **Powering on battery:** Connect a 3.7 V LiPo pack to the side `MX1.25` BAT port (or power via a battery pack on the 5 V power header). Hold the side power button (`GP25`) for **2 seconds** (or tap `[MENU]` → `PWR OFF`) for a clean battery shutdown.
+  - **USB-C Keyboard Host:** After 2.5 seconds without a PC host, CoCo2Go switches to **USB-C HID Keyboard Host Mode** automatically (a cyan **`KB`** badge appears on the toolbar when a keyboard connects).
+  - **Hardware power note:** The Waveshare RP2350-Touch-LCD-2.8's `ETA6098` charger does **not** boost 3.7 V battery power back out to the USB-C `VBUS` pin. A **self-powered USB-C keyboard** (with its own internal battery) works directly on battery power; a **bus-powered USB keyboard** requires 5 V via a **USB-C OTG power-injection Y-splitter** or powered USB hub (both automatically switch into Keyboard Host Mode after 2.5 s).
+  - **Full-Screen Landscape (`320 × 240`):** With a USB keyboard connected and `ROT: AUTO` (default), rotating the board sideways hides the on-screen keyboard and stretches the CoCo screen across the entire `320 × 240` display (in landscape, **2-finger tap anywhere** or press **`F1`/`F10`** to open `[MENU]`; single-finger touch still drives `TAP()`/`TCH()`).
+  - **USB Keyboard Hotkeys:** `F1`/`F10` Menu, `F2` Load Browser, `F3` Joy/Key, `F4` Cycle Rotation (`AUTO`/`LAND-R`/`LAND-L`/`PORT`), `F5` Reset, `F6` CPU Speed (`1X`/`2X`/`4X`), `Esc`/`Ctrl+C` `BREAK`, `Home`/`Delete` `CLEAR`, `Backspace` `LEFT`.
 - **Classic CoCo Speed Pokes:** Both `POKE 65495,0` (authentic address-dependent double speed; `POKE 65494,0` normal) and `POKE 65497,0` (full 1.79 MHz double speed; `POKE 65496,0` normal) work cleanly with zero video glitching.
 
 ---
