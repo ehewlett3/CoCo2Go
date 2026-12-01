@@ -1,0 +1,34 @@
+/*
+ * Custom Pico SDK board definition for Waveshare RP2350-Touch-LCD-2.8
+ * RP2350A + 16 MB QSPI NOR Flash (W25Q128JVSIQ)
+ */
+#ifndef _BOARDS_WAVESHARE_RP2350_TOUCH_LCD_28_H
+#define _BOARDS_WAVESHARE_RP2350_TOUCH_LCD_28_H
+
+#define WAVESHARE_RP2350_TOUCH_LCD_28
+
+/* 16 MB W25Q128JVSIQ QSPI Flash */
+#ifndef PICO_FLASH_SIZE_BYTES
+#define PICO_FLASH_SIZE_BYTES (16 * 1024 * 1024)
+#endif
+
+/* Standard Pico 2 XOSC / RP2350A settings */
+#ifndef PICO_XOSC_STARTUP_DELAY_MULTIPLIER
+#define PICO_XOSC_STARTUP_DELAY_MULTIPLIER 64
+#endif
+
+#ifndef PICO_RP2350A
+#define PICO_RP2350A 1
+#endif
+
+#ifndef PICO_BOOT_STAGE2_CHOOSE_W25Q080
+#define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
+#endif
+
+#ifndef PICO_FLASH_SPI_CLKDIV
+#define PICO_FLASH_SPI_CLKDIV 2
+#endif
+
+#include "boards/pico2.h"
+
+#endif /* _BOARDS_WAVESHARE_RP2350_TOUCH_LCD_28_H */

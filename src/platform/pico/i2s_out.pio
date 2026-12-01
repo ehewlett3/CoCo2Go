@@ -1,0 +1,19 @@
+; CoCo2Go — PIO I2S Master Transmitter (32-bit stereo: 16-bit L + 16-bit R, MSB-first)
+; Feeds onboard PCM5101A DAC -> NS4150B Amp on Waveshare RP2350-Touch-LCD-2.8.
+;   DIN  = GP4 (out pin)
+;   BCK  = GP2 (sideset bit 0)
+;   LRCK = GP3 (sideset bit 1)
+
+.program i2s_out
+.side_set 2
+
+set x, 14               side 0b01
+OutL:
+    out pins, 1         side 0b00
+    jmp x-- OutL        side 0b01
+out pins, 1             side 0b10
+set x, 14               side 0b11
+OutR:
+    out pins, 1         side 0b10
+    jmp x-- OutR        side 0b11
+out pins, 1             side 0b00

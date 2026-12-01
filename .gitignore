@@ -1,0 +1,38 @@
+# Local build & external dependency directories
+.deps/
+build/
+build-*/
+*.uf2
+*.elf
+*.bin
+*.hex
+*.map
+*.dis
+
+# Never commit copyrighted Tandy/Microsoft CoCo ROMs or disk/tape/cart media
+ROMs/
+roms/
+tapes/
+disks/
+carts/
+media/
+*.rom
+*.ROM
+*.dsk
+*.DSK
+*.jvc
+*.JVC
+*.dmk
+*.DMK
+*.cas
+*.CAS
+*.ccc
+*.CCC
+
+# Python & editor/OS junk
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+*.swp
+*.swo
