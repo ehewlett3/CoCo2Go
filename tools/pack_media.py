@@ -41,14 +41,39 @@ RP2350_FAMILY_DATA = 0xE48BFF58
 RP2350_FAMILY_ABS  = 0xE48BFF57
 
 
+def safe_flash_name(filename: str, used_lower: set[str], max_len: int = 58) -> str:
+    """Keep stored basename <= 58 chars so it fits hal_dirent_t.name[64] and path[96]."""
+    p = pathlib.Path(filename)
+    stem, ext = p.stem, p.suffix
+    cand = filename
+    if len(cand) > max_len:
+        # Preserve distinguishing suffixes like "(no loader)" when trimming long stems
+        keep = max_len - len(ext)
+        if keep < 8:
+            keep = 8
+        cand = stem[:keep].rstrip(" -_(") + ext
+    # Ensure case-insensitive uniqueness inside the directory
+    base_stem = pathlib.Path(cand).stem
+    idx = 2
+    while cand.lower() in used_lower:
+        suffix = f"_{idx}"
+        trim = max_len - len(ext) - len(suffix)
+        cand = base_stem[:trim].rstrip(" -_(") + suffix + ext
+        idx += 1
+    used_lower.add(cand.lower())
+    return cand
+
+
 def collect_dir(directory: pathlib.Path, exts: set[str], dest_prefix: str, items: list):
     if not directory.is_dir():
         return
+    used_lower: set[str] = set()
     for p in sorted(directory.iterdir()):
         if not p.is_file() or p.name.startswith("."):
             continue
         if p.suffix.lower() in exts:
-            items.append((f"{dest_prefix}/{p.name}", p))
+            stored = safe_flash_name(p.name, used_lower)
+            items.append((f"{dest_prefix}/{stored}", p))
 
 
 def build_c2gf_image(items: list[tuple[str, pathlib.Path]], label: str) -> bytes:

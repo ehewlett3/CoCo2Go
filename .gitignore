@@ -26,6 +26,8 @@ media/
 *.DMK
 *.cas
 *.CAS
+*.wav
+*.WAV
 *.ccc
 *.CCC
 
